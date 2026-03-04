@@ -1,0 +1,394 @@
+function showMenuConfirm() {
+  const menuModal = document.getElementById('menu-modal');
+  if (menuModal) {
+    menuModal.classList.remove('hidden');
+    playSfx('uiClick');
+  }
+}
+
+// =================== Modal wiring ===================
+
+window.addEventListener('DOMContentLoaded', () => {
+  // Controls / Instructions modals
+  const controlButton = document.querySelector('.control-button');
+  const instructionsButton = document.querySelector('.instructions-button');
+  const controlModal = document.getElementById('control-modal');
+  const instructionsModal = document.getElementById('instructions-modal');
+  const controlOk = document.getElementById('control-ok');
+  const instructionsOk = document.getElementById('instructions-ok');
+
+  if (controlButton && controlModal && controlOk) {
+    controlButton.addEventListener('click', () => {
+      controlModal.classList.remove('hidden');
+      playSfx('uiClick');
+    });
+
+    controlOk.addEventListener('click', () => {
+      controlModal.classList.add('hidden');
+      playSfx('uiCancel');
+    });
+  }
+
+  if (instructionsButton && instructionsModal && instructionsOk) {
+    instructionsButton.addEventListener('click', () => {
+      instructionsModal.classList.remove('hidden');
+      playSfx('uiClick');
+    });
+
+    instructionsOk.addEventListener('click', () => {
+      instructionsModal.classList.add('hidden');
+      playSfx('uiClick');
+    });
+  }
+
+  // Escape closes control/instructions modals if open
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+
+    let closed = false;
+
+    if (controlModal && !controlModal.classList.contains('hidden')) {
+      controlModal.classList.add('hidden');
+      closed = true;
+    }
+
+    if (instructionsModal && !instructionsModal.classList.contains('hidden')) {
+      instructionsModal.classList.add('hidden');
+      closed = true;
+    }
+
+    if (closed) {
+      playSfx('uiCancel');
+      event.preventDefault();
+    }
+  });
+
+  // Menu modal
+  const menuModal = document.getElementById('menu-modal');
+  const menuYes = document.getElementById('menu-yes');
+  const menuNo = document.getElementById('menu-no');
+
+  if (menuYes && menuModal) {
+    menuYes.addEventListener('click', () => {
+      playSfx('uiConfirm');
+      setTimeout(() => {
+        sessionStorage.removeItem('playerLives');
+        sessionStorage.removeItem('playerScore');
+        sessionStorage.removeItem('currentLevel');
+
+        inventory = new Array(21).fill(null);
+        iceWandIndex = null;
+        frozenEnemyTiles = new Set();
+        sessionStorage.removeItem('inventory');
+
+        window.location.href = 'index.html'; 
+      }, 250);
+    });
+  }
+
+  if (menuNo && menuModal) {
+    menuNo.addEventListener('click', () => {
+      menuModal.classList.add('hidden');
+      playSfx('uiCancel');
+    });
+  }
+
+  // ===== Death + High Score =====
+
+  const deathModal = document.getElementById('death-modal');
+  const deathOk = document.getElementById('death-ok');
+
+  const highscoreModal = document.getElementById('highscore-modal');
+  const highscoreNameInput = document.getElementById('highscore-name');
+  const highscoreSaveBtn = document.getElementById('highscore-save');
+  const highscoreSkipBtn = document.getElementById('highscore-skip');
+
+  // Enter key triggers highscore save
+  if (highscoreNameInput && highscoreSaveBtn) {
+    highscoreNameInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        highscoreSaveBtn.click();
+      }
+    });
+  }
+
+  // Single definition of showDeathModal
+  window.showDeathModal = function () {
+    deathOpen = true;
+    if (deathModal) {
+      deathModal.classList.remove('hidden');
+    }
+
+    if (highscoreModal && highscoreNameInput && typeof wouldBeHighScore === 'function') {
+      if (wouldBeHighScore(score)) {
+        highscoreModal.classList.remove('hidden');
+        highscoreNameInput.value = '';
+        highscoreNameInput.focus();
+
+        uiInputLocked = true;
+      }
+    }
+  };
+
+  const deathPlayAgain = document.getElementById('death-play-again');
+
+  if (deathPlayAgain) {
+    deathPlayAgain.addEventListener('click', () => {
+      playSfx('uiConfirm');
+
+      // Reset currentDifficulty back to the originally chosen difficulty
+      const base = sessionStorage.getItem('baseDifficulty');
+      if (base !== null) {
+        sessionStorage.setItem('currentDifficulty', base);
+      }
+
+      // Clear run-specific state
+      sessionStorage.removeItem('playerLives');
+      sessionStorage.removeItem('playerScore');
+      sessionStorage.removeItem('inventory');
+
+      setTimeout(() => {
+        window.location.href = 'level.html';
+      }, 250);
+    });
+  }
+
+function finishAndReturnToMenu() {
+  setTimeout(() => {
+    sessionStorage.removeItem('playerLives');
+    sessionStorage.removeItem('playerScore');
+    sessionStorage.removeItem('currentLevel');
+
+    inventory = new Array(21).fill(null);
+    iceWandIndex = null;
+    frozenEnemyTiles = new Set();
+    sessionStorage.removeItem('inventory');
+
+    window.location.href = 'index.html';
+  }, 250);
+}
+
+  function handlePostDeath() {
+    // If highscore modal is visible, wait for Save/Skip instead
+    if (highscoreModal && !highscoreModal.classList.contains('hidden')) {
+      return;
+    }
+    finishAndReturnToMenu();
+  }
+
+  if (deathOk) {
+    deathOk.addEventListener('click', () => {
+      playSfx('uiCancel');
+      handlePostDeath();
+    });
+  }
+
+    // F key → Play Again when death modal is visible
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'f' && event.key !== 'F') return;
+    if (!deathModal || deathModal.classList.contains('hidden')) return;
+
+    // Avoid firing if highscore modal is up and waiting for input
+    if (highscoreModal && !highscoreModal.classList.contains('hidden')) return;
+
+    if (deathPlayAgain) {
+      event.preventDefault();
+      deathPlayAgain.click();
+    }
+  });
+
+  if (highscoreSaveBtn) {
+    highscoreSaveBtn.addEventListener('click', () => {
+      const name = highscoreNameInput.value.trim() || 'Unknown';
+      if (typeof submitHighScore === 'function') {
+        submitHighScore(name, score);
+      }
+      highscoreModal.classList.add('hidden');
+      uiInputLocked = false;
+      playSfx('uiConfirm');
+      finishAndReturnToMenu();
+    });
+  }
+
+  if (highscoreSkipBtn) {
+    highscoreSkipBtn.addEventListener('click', () => {
+      highscoreModal.classList.add('hidden');
+      uiInputLocked = false;
+      playSfx('uiCancel');
+      finishAndReturnToMenu();
+    });
+  }
+
+  // ===== Win modal =====
+
+  const winModal = document.getElementById('win-modal');
+  const winNext = document.getElementById('win-next');
+  const winMenu = document.getElementById('win-menu');
+
+  if (winNext) {
+    winNext.addEventListener('click', () => {
+      playSfx('uiConfirm');
+      setTimeout(() => {
+        const rawDiff = sessionStorage.getItem('currentDifficulty');
+        let difficulty = rawDiff !== null ? Number(rawDiff) || 1 : 1;
+        difficulty += 1;
+        sessionStorage.setItem('currentDifficulty', String(difficulty));
+        advanceLevel();
+        window.location.href = 'level.html';
+      }, 250);
+    });
+  }
+
+  if (winMenu && winModal) {
+    winMenu.addEventListener('click', () => {
+      playSfx('uiCancel');
+      setTimeout(() => {
+        sessionStorage.removeItem('playerLives');
+        sessionStorage.removeItem('playerScore');
+
+        inventory = new Array(21).fill(null);
+        iceWandIndex = null;
+        frozenEnemyTiles = new Set();
+        sessionStorage.removeItem('inventory');
+
+        window.location.href = 'index.html';
+      }, 250);
+    });
+  }
+
+  window.showWinModal = function () {
+    winOpen = true;
+    canPlayerMove = false;
+    if (winModal) {
+      winModal.classList.remove('hidden');
+    }
+  };
+
+  // Win modal keyboard shortcut: E / Enter → Press Onward
+  window.addEventListener('keydown', (event) => {
+    if (!winModal || winModal.classList.contains('hidden')) return;
+    if (event.key === 'Enter' || event.key === 'e' || event.key === 'E') {
+      event.preventDefault();
+      if (winNext) {
+        winNext.click();
+      }
+    }
+  });
+
+  // ===== Inventory panel wiring (click-based) =====
+
+  const inventoryButton = document.querySelector('.inventory-button');
+  const inventoryPanel = document.getElementById('inventory-panel');
+  const inventoryClose = document.getElementById('inventory-close');
+
+  if (inventoryButton && inventoryPanel) {
+    inventoryButton.addEventListener('click', () => {
+      inventoryPanel.classList.remove('hidden');
+      playSfx('uiInventory');
+    });
+  }
+
+  if (inventoryClose && inventoryPanel) {
+    inventoryClose.addEventListener('click', () => {
+      inventoryPanel.classList.add('hidden');
+      playSfx('uiInventory');
+    });
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (inventoryPanel && !inventoryPanel.classList.contains('hidden')) {
+      inventoryPanel.classList.add('hidden');
+      playSfx('uiInventory');
+      event.preventDefault();
+    }
+  });
+
+  // ===== Glossary wiring =====
+
+  const glossaryButton = document.getElementById('glossary-button');
+  const glossaryPrev = document.getElementById('glossary-prev');
+  const glossaryNext = document.getElementById('glossary-next');
+  const glossaryCloseBtn = document.getElementById('glossary-close');
+
+  if (glossaryButton) {
+    glossaryButton.addEventListener('click', () => {
+      openGlossary();
+      playSfx('uiGlossary');
+    });
+  }
+
+  if (glossaryCloseBtn) {
+    glossaryCloseBtn.addEventListener('click', () => {
+      closeGlossary();
+      playSfx('uiGlossary');
+    });
+  }
+
+  // G key → toggle glossary (same behavior as the buttons)
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'g' && event.key !== 'G') return;
+
+    // If the highscore name input is focused, ignore G so the user can type it
+    if (document.activeElement === highscoreNameInput) {
+      return;
+    }
+
+    const glossaryPanel = document.getElementById('glossary-modal'); // root of the glossary UI
+    if (!glossaryPanel) return;
+
+    const isOpen = !glossaryPanel.classList.contains('hidden');
+
+    if (isOpen) {
+      closeGlossary();        // same as clicking the close button
+    } else {
+      openGlossary();         // same as clicking the open button
+    }
+
+    playSfx('uiGlossary');
+    event.preventDefault();
+  });
+
+
+  if (glossaryPrev) {
+    glossaryPrev.addEventListener('click', () => {
+      const maxPage = Math.ceil(GLOSSARY_ITEMS.length / GLOSSARY_PAGE_SIZE) - 1;
+      glossaryPage = (glossaryPage - 1 + (maxPage + 1)) % (maxPage + 1);  // wrap backward
+      renderGlossaryPage();
+      playSfx('uiGlossary');
+    });
+  }
+
+  if (glossaryNext) {
+    glossaryNext.addEventListener('click', () => {
+      const maxPage = Math.ceil(GLOSSARY_ITEMS.length / GLOSSARY_PAGE_SIZE) - 1;
+      glossaryPage = (glossaryPage + 1) % (maxPage + 1);                  // wrap forward
+      renderGlossaryPage();
+      playSfx('uiGlossary');
+    });
+  }
+
+    window.addEventListener('keydown', (event) => {
+    const key = event.key;
+    if (key !== 'e' && key !== 'E' && key !== 'q' && key !== 'Q') return;
+
+    const glossaryPanel = document.getElementById('glossary-modal');
+    if (!glossaryPanel || glossaryPanel.classList.contains('hidden')) return;
+
+    const maxPage = Math.ceil(GLOSSARY_ITEMS.length / GLOSSARY_PAGE_SIZE) - 1;
+
+    if (key === 'e' || key === 'E') {
+      // forward, wrap
+      glossaryPage = (glossaryPage + 1) % (maxPage + 1);
+    } else {
+      // backward, wrap
+      glossaryPage = (glossaryPage - 1 + (maxPage + 1)) % (maxPage + 1);
+    }
+
+    renderGlossaryPage();
+    playSfx('uiGlossary');
+    event.preventDefault();
+  });
+
+});
